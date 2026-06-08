@@ -87,6 +87,27 @@ curl -X POST "$BASE/api/save-to-os" \
 
 ---
 
+## Quick import (the two crons)
+
+Importable, paste-and-go versions of workflows 1 and 2 live in [`n8n/import/`](import/):
+
+- [`sonika-weekly-brief.json`](import/sonika-weekly-brief.json) — Schedule (Mon 06:00 ET) → `POST /api/brief`.
+- [`sonika-content-intel.json`](import/sonika-content-intel.json) — Schedule (daily 06:00 ET) → `POST /api/ingest-intel`. Replace the *Build raw text* Set node with real fetch nodes.
+
+In n8n: **Workflows → ⋯ / Import → Import from File** → pick the JSON. Then:
+
+1. Set an n8n **env var** `N8N_WEBHOOK_SECRET` (same value as Vercel) so the
+   `={{ $env.N8N_WEBHOOK_SECRET }}` header resolves. *(Self-hosted: add it to
+   the n8n container's environment and restart. No env access? Hardcode the
+   secret into the HTTP Request node's `x-webhook-secret` header instead — but
+   then don't commit that copy.)*
+2. The URLs point at `https://sonika-os.vercel.app`. Edit if your domain differs.
+3. **Execute Workflow** once to test, confirm a `{ inserted, … }` response, then
+   toggle **Active**.
+
+> The n8n MCP connection is read + execute only (no create/update), so these
+> can't be pushed into n8n programmatically — import the files above instead.
+
 ## Models (PLAN.md §6)
 
 - Advisors: **Claude Sonnet 4.6** (`claude-sonnet-4-6`).

@@ -1,0 +1,109 @@
+{
+  "name": "Sonika — Content Intel Ingest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "id": "b1b2c3d4-0002-4000-8000-000000000001",
+      "name": "Daily 06:00 ET"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "raw-1",
+              "name": "raw",
+              "value": "=Paste or build your concatenated source text here. Replace this Set node by wiring RSS / HTTP Request / X-list fetch nodes upstream and concatenating their text into `raw`.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 0],
+      "id": "b1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Build raw text"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://sonika-os.vercel.app/api/ingest-intel",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ raw: $json.raw, replace: true }) }}",
+        "options": {
+          "timeout": 70000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0],
+      "id": "b1b2c3d4-0002-4000-8000-000000000003",
+      "name": "POST /api/ingest-intel"
+    },
+    {
+      "parameters": {
+        "content": "## Content Intel Ingest\nDaily 06:00 (workflow timezone). Sends raw source text to the app's `/api/ingest-intel`; Claude Haiku structures it into `intel` rows `{category, source, body, tag}`.\n\n**`replace: true`** clears existing intel for a clean daily refresh — drop it to append instead.\n\n**To make this real:** replace the *Build raw text* Set node with your actual fetch nodes (RSS Read, HTTP Request to competitor pages, an X list, etc.) and concatenate their output into a single `raw` string.\n\n**Needs:** n8n env var `N8N_WEBHOOK_SECRET` matching Vercel.",
+        "height": 300,
+        "width": 380
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, -340],
+      "id": "b1b2c3d4-0002-4000-8000-000000000004",
+      "name": "About"
+    }
+  ],
+  "connections": {
+    "Daily 06:00 ET": {
+      "main": [
+        [
+          {
+            "node": "Build raw text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build raw text": {
+      "main": [
+        [
+          {
+            "node": "POST /api/ingest-intel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "active": false
+}

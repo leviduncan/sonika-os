@@ -1,0 +1,75 @@
+{
+  "name": "Sonika — Weekly Advisor Brief",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * 1"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Mon 06:00 ET"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://sonika-os.vercel.app/api/brief",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 70000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0],
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "POST /api/brief"
+    },
+    {
+      "parameters": {
+        "content": "## Weekly Advisor Brief\nEvery Monday 06:00 (workflow timezone) this calls the deployed app's `/api/brief`.\nClaude generates 3 advisor recommendations (Bryce / Michelle / Stacy) and writes them to Supabase as `status='new'` cards in Company Brain.\n\n**Needs:** an n8n env var `N8N_WEBHOOK_SECRET` matching the value in Vercel.\nNo request body required. Returns `{ inserted, total, errors }`.",
+        "height": 240,
+        "width": 360
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, -280],
+      "id": "a1b2c3d4-0001-4000-8000-000000000003",
+      "name": "About"
+    }
+  ],
+  "connections": {
+    "Mon 06:00 ET": {
+      "main": [
+        [
+          {
+            "node": "POST /api/brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "active": false
+}
