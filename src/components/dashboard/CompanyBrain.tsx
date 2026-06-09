@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Label } from "./primitives";
+import { IconButton, Modal, ModalForm, Field, TextArea, SelectInput } from "./editing";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/toast";
 import type {
@@ -33,6 +34,10 @@ export function CompanyBrain({ recommendations }: { recommendations: Recommendat
   const [cards, setCards] = useState<CardState[]>(
     recommendations.map((r) => ({ ...r, localStatus: "new" })),
   );
+  const [adding, setAdding] = useState(false);
+  const [persona, setPersona] = useState<Persona>("bryce");
+  const [body, setBody] = useState("");
+  const [priority, setPriority] = useState<Priority>("medium");
 
   const setLocal = (id: string, localStatus: CardState["localStatus"]) =>
     setCards((prev) => prev.map((c) => (c.id === id ? { ...c, localStatus } : c)));
@@ -48,9 +53,41 @@ export function CompanyBrain({ recommendations }: { recommendations: Recommendat
     }
   };
 
+  const openNew = () => {
+    setPersona("bryce");
+    setBody("");
+    setPriority("medium");
+    setAdding(true);
+  };
+
+  const add = async () => {
+    const text = body.trim();
+    if (!text) {
+      toast("Card text is required", "error");
+      return;
+    }
+    const { data, error } = await supabase
+      .from("recommendations")
+      .insert({ persona, body: text, priority, status: "new", source: "pushed_from_chat" })
+      .select()
+      .single();
+    if (error || !data) {
+      toast(`Couldn't add card: ${error?.message ?? "unknown error"}`, "error");
+      return;
+    }
+    setCards((prev) => [...prev, { ...data, localStatus: "new" }]);
+    setAdding(false);
+    toast("Card added", "success");
+  };
+
   return (
     <div className="panel span-4" style={{ animationDelay: "240ms", minHeight: 250 }}>
-      <Label accent="var(--cyan)">Company Brain · AI Team Pushed</Label>
+      <div className="flex items-center justify-between">
+        <Label accent="var(--cyan)">Company Brain · AI Team Pushed</Label>
+        <IconButton label="Add card" onClick={openNew}>
+          +
+        </IconButton>
+      </div>
       <div className="flex flex-col gap-2.5">
         {cards.map((c) => {
           const p = PERSONA[c.persona];
@@ -126,6 +163,41 @@ export function CompanyBrain({ recommendations }: { recommendations: Recommendat
           </div>
         )}
       </div>
+
+      {adding && (
+        <Modal title="Add card" onClose={() => setAdding(false)}>
+          <ModalForm onSubmit={add} onClose={() => setAdding(false)} submitLabel="Add">
+            <Field label="Advisor">
+              <SelectInput
+                value={persona}
+                onChange={(e) => setPersona(e.target.value as Persona)}
+              >
+                <option value="bryce">Bryce · Strategy</option>
+                <option value="michelle">Michelle · Marketing</option>
+                <option value="stacy">Stacy · Chief of Staff</option>
+              </SelectInput>
+            </Field>
+            <Field label="Recommendation">
+              <TextArea
+                autoFocus
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="The take to track…"
+              />
+            </Field>
+            <Field label="Priority">
+              <SelectInput
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as Priority)}
+              >
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </SelectInput>
+            </Field>
+          </ModalForm>
+        </Modal>
+      )}
     </div>
   );
 }
