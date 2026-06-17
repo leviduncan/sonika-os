@@ -1,0 +1,159 @@
+{
+  "name": "Sonika — Launchpad: Weekly Review",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "weekly-review",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "id": "e1b2c3d4-0004-4000-8000-000000000001",
+      "name": "Webhook weekly-review",
+      "webhookId": "e1b2c3d4-0004-4000-8000-0000000000aa"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "getAll",
+        "tableId": "metrics",
+        "returnAll": false,
+        "limit": 20,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [220, 0],
+      "id": "e1b2c3d4-0004-4000-8000-000000000002",
+      "name": "Read metrics",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "getAll",
+        "tableId": "goals",
+        "returnAll": false,
+        "limit": 50,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [440, 0],
+      "id": "e1b2c3d4-0004-4000-8000-000000000003",
+      "name": "Read goals",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "getAll",
+        "tableId": "recommendations",
+        "returnAll": false,
+        "limit": 20,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [660, 0],
+      "id": "e1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Read recommendations",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pull all three datasets (reads ran upstream with Execute Once) and format ONE prompt.\nconst metrics = $('Read metrics').all().map((i) => i.json || {});\nconst goals = $('Read goals').all().map((i) => i.json || {});\nconst recs = $('Read recommendations').all().map((i) => i.json || {});\n\nconst fmtMetrics = metrics.length\n  ? metrics.map((m) => `- ${m.label || m.key}: ${m.value}${m.target ? ' / target ' + m.target : ''}${m.status ? ' (' + m.status + ')' : ''}`).join('\\n')\n  : 'No metrics on file.';\n\nconst fmtGoals = goals.length\n  ? goals.map((g) => `- [${g.done ? 'x' : ' '}] (${g.horizon}) ${g.text}`).join('\\n')\n  : 'No goals on file.';\n\nconst fmtRecs = recs.length\n  ? recs.map((r) => `- (${r.persona}) ${r.body}`).join('\\n')\n  : 'No advisor recommendations on file.';\n\nconst system = 'You are Stacy, chief of staff for Sonika — a white-label AI voice SaaS for marketing agencies. You write tight, prioritized weekly review packs for a solo founder. Be direct and concrete, focused on landing the first paying agency.';\n\nconst user = [\n  'Write a Monday weekly review pack from this data. Keep it scannable.',\n  '',\n  'METRICS:',\n  fmtMetrics,\n  '',\n  'GOALS:',\n  fmtGoals,\n  '',\n  'ADVISOR RECOMMENDATIONS:',\n  fmtRecs,\n  '',\n  'Structure it as: 1) Where we stand (2-3 lines on the numbers), 2) What slipped or stalled, 3) The 3 highest-leverage moves for this week. No preamble. No markdown symbols (no *, _, or backtick characters). Plain text, simple dashes for bullets.'\n].join('\\n');\n\nreturn [{ json: { system, user } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 0],
+      "id": "e1b2c3d4-0004-4000-8000-000000000005",
+      "name": "Build prompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 900, system: $json.system, messages: [ { role: 'user', content: $json.user } ] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1100, 0],
+      "id": "e1b2c3d4-0004-4000-8000-000000000006",
+      "name": "Claude draft (Sonnet)"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ '*Weekly review pack*\\n\\n' + ($json.content && $json.content[0] ? $json.content[0].text : 'No draft returned.') }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1320, 0],
+      "id": "e1b2c3d4-0004-4000-8000-000000000007",
+      "name": "Send to Telegram"
+    },
+    {
+      "parameters": {
+        "content": "## Launchpad: Weekly Review\nFired by the **Weekly review pack** chip → app `/api/launchpad` → this webhook (path `weekly-review`).\n\n**Flow:** webhook → read `metrics` + `goals` + `recommendations` from Supabase → build one prompt → Claude (Stacy) writes the pack → Telegram.\n\n### Set after import\n1. The 3 **Read** nodes → pick your **Supabase** credential.\n2. **Claude draft** node → pick your **Anthropic** credential.\n3. **Send to Telegram** node → pick your **Telegram** credential + set **Chat ID**.\n\nThe reads use **Execute Once** so each table is fetched a single time. Confirm Webhook Path = `weekly-review`, then Save + Active.",
+        "height": 360,
+        "width": 420
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, -420],
+      "id": "e1b2c3d4-0004-4000-8000-000000000008",
+      "name": "About"
+    }
+  ],
+  "connections": {
+    "Webhook weekly-review": {
+      "main": [[{ "node": "Read metrics", "type": "main", "index": 0 }]]
+    },
+    "Read metrics": {
+      "main": [[{ "node": "Read goals", "type": "main", "index": 0 }]]
+    },
+    "Read goals": {
+      "main": [[{ "node": "Read recommendations", "type": "main", "index": 0 }]]
+    },
+    "Read recommendations": {
+      "main": [[{ "node": "Build prompt", "type": "main", "index": 0 }]]
+    },
+    "Build prompt": {
+      "main": [[{ "node": "Claude draft (Sonnet)", "type": "main", "index": 0 }]]
+    },
+    "Claude draft (Sonnet)": {
+      "main": [[{ "node": "Send to Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "active": false
+}

@@ -1,0 +1,99 @@
+{
+  "name": "Sonika — Launchpad: Trial Config",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trial-config",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "id": "a2b2c3d4-0006-4000-8000-000000000001",
+      "name": "Webhook trial-config",
+      "webhookId": "a2b2c3d4-0006-4000-8000-0000000000aa"
+    },
+    {
+      "parameters": {
+        "jsCode": "// No DB read — this chip produces a fresh trial-setup checklist on demand.\nconst system = 'You are Stacy, chief of staff for Sonika — a white-label AI voice SaaS that marketing agencies resell to their clients. You produce crisp, executable operational checklists for a solo founder.';\n\nconst user = [\n  'Generate a trial setup checklist for onboarding a new marketing agency onto a Sonika white-label trial.',\n  'Cover: account/workspace creation, white-label branding (logo, domain, sender IDs), voice assistant configuration, phone number provisioning, a test call, the agency point-of-contact, clear success criteria for the trial, and the follow-up cadence.',\n  'Return a numbered checklist a solo founder can execute today. No preamble. No markdown symbols (no *, _, or backtick characters). Plain text.'\n].join('\\n');\n\nreturn [{ json: { system, user } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0],
+      "id": "a2b2c3d4-0006-4000-8000-000000000002",
+      "name": "Build prompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 900, system: $json.system, messages: [ { role: 'user', content: $json.user } ] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0],
+      "id": "a2b2c3d4-0006-4000-8000-000000000003",
+      "name": "Claude draft (Sonnet)"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ '*Trial setup checklist*\\n\\n' + ($json.content && $json.content[0] ? $json.content[0].text : 'No draft returned.') }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [660, 0],
+      "id": "a2b2c3d4-0006-4000-8000-000000000004",
+      "name": "Send to Telegram"
+    },
+    {
+      "parameters": {
+        "content": "## Launchpad: Trial Config\nFired by the **Spin up trial config** chip → app `/api/launchpad` → this webhook (path `trial-config`).\n\n**Flow:** webhook → build prompt → Claude (Stacy) generates a white-label trial setup checklist → Telegram. No DB read needed.\n\n### Set after import\n1. **Claude draft** node → pick your **Anthropic** credential.\n2. **Send to Telegram** node → pick your **Telegram** credential + set **Chat ID**.\n\nThe simplest of the six. Tune the checklist by editing the `user` prompt in **Build prompt**. Confirm Webhook Path = `trial-config`, then Save + Active.",
+        "height": 320,
+        "width": 420
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, -380],
+      "id": "a2b2c3d4-0006-4000-8000-000000000005",
+      "name": "About"
+    }
+  ],
+  "connections": {
+    "Webhook trial-config": {
+      "main": [[{ "node": "Build prompt", "type": "main", "index": 0 }]]
+    },
+    "Build prompt": {
+      "main": [[{ "node": "Claude draft (Sonnet)", "type": "main", "index": 0 }]]
+    },
+    "Claude draft (Sonnet)": {
+      "main": [[{ "node": "Send to Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "active": false
+}
