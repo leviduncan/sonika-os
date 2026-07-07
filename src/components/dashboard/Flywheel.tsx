@@ -1,14 +1,26 @@
 import { Label } from "./primitives";
 
-// Flywheel / Vision (PLAN.md §5.10). Static one-page strategy.
+// Flywheel / Vision (PLAN.md §5.10; PLAN-v2 §3). One-page strategy. Copy now
+// comes from the `settings` table (resolveFlywheelCopy); these constants are the
+// fallback used when props aren't passed.
 const FLY = [
   "Build a great white-label product",
   "Agencies win with their clients",
   "Agencies show the results",
   "More agencies join",
 ];
+const VISION_LEAD = "The operating layer for";
+const VISION_ACCENT = "every agency's AI voice offering.";
 
-export function Flywheel() {
+export function Flywheel({
+  steps = FLY,
+  visionLead = VISION_LEAD,
+  visionAccent = VISION_ACCENT,
+}: {
+  steps?: string[];
+  visionLead?: string;
+  visionAccent?: string;
+} = {}) {
   return (
     <div
       className="panel span-4 flex flex-col"
@@ -19,7 +31,7 @@ export function Flywheel() {
     >
       <Label accent="var(--green)">Flywheel · One-Page Strategy</Label>
       <div className="flex flex-1 flex-col gap-[7px]">
-        {FLY.map((f, i) => (
+        {steps.map((f, i) => (
           <div key={f} className="flex items-center gap-2.5">
             <span
               className="flex h-[18px] w-[18px] flex-shrink-0 items-center justify-center rounded-full font-[family-name:var(--font-mono)] text-[10px] text-green"
@@ -28,7 +40,7 @@ export function Flywheel() {
               {i + 1}
             </span>
             <span className="font-[family-name:var(--font-body)] text-[12.5px] text-sub">{f}</span>
-            {i < FLY.length - 1 && <span className="ml-auto text-faint">↓</span>}
+            {i < steps.length - 1 && <span className="ml-auto text-faint">↓</span>}
           </div>
         ))}
       </div>
@@ -37,8 +49,8 @@ export function Flywheel() {
           Vision
         </div>
         <div className="font-[family-name:var(--font-display)] text-[15px] font-semibold leading-snug tracking-[-0.01em] text-text">
-          The operating layer for{" "}
-          <span className="text-amber">every agency&apos;s AI voice offering.</span>
+          {visionLead}{" "}
+          <span className="text-amber">{visionAccent}</span>
         </div>
       </div>
     </div>

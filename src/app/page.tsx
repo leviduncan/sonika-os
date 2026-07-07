@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { SPRINT_TARGET_ISO } from "@/lib/sprint";
+import {
+  getSettings,
+  resolveSprintTargetISO,
+  resolveFlywheelCopy,
+} from "@/lib/settings";
 import type {
   Goal,
   GoalHorizon,
@@ -32,7 +36,7 @@ export default async function Home() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [metricsRes, goalsRes, recsRes, decisionsRes, intelRes, messagesRes] =
+  const [metricsRes, goalsRes, recsRes, decisionsRes, intelRes, messagesRes, settings] =
     await Promise.all([
       supabase.from("metrics").select("*").order("sort_order"),
       supabase.from("goals").select("*").order("sort_order"),
@@ -40,6 +44,7 @@ export default async function Home() {
       supabase.from("decisions").select("*").eq("status", "open").order("sort_order"),
       supabase.from("intel").select("*").order("created_at"),
       supabase.from("messages").select("*").order("created_at").limit(200),
+      getSettings(supabase),
     ]);
 
   const metrics = metricsRes.data ?? [];
@@ -49,6 +54,10 @@ export default async function Home() {
   const goalsByHorizon = groupGoals(goalsRes.data ?? []);
   const intelByCategory = groupIntel(intelRes.data ?? []);
   const askInitial = buildAskInitial(messagesRes.data ?? []);
+
+  // Config from the settings table (env / hardcoded fallback) — PLAN-v2 §3.
+  const targetISO = resolveSprintTargetISO(settings);
+  const flywheel = resolveFlywheelCopy(settings);
 
   return (
     <div className="relative min-h-dvh overflow-hidden">
@@ -73,11 +82,11 @@ export default async function Home() {
       />
 
       <div className="relative mx-auto max-w-[1340px] px-6 pb-10 pt-7">
-        <TopBar targetISO={SPRINT_TARGET_ISO} />
+        <TopBar targetISO={targetISO} />
         <DashboardShell
           today={
             <TodayView
-              targetISO={SPRINT_TARGET_ISO}
+              targetISO={targetISO}
               metrics={metrics}
               goalsByHorizon={goalsByHorizon}
               recommendations={recommendations}
@@ -87,13 +96,17 @@ export default async function Home() {
           full={
             <div className="bento">
               <Launchpad />
-              <Mission targetISO={SPRINT_TARGET_ISO} />
+              <Mission targetISO={targetISO} />
               <Scoreboard metrics={metrics} />
               <CommandCenter goalsByHorizon={goalsByHorizon} />
               <CompanyBrain recommendations={recommendations} />
               <Decisions decisions={decisions} />
               <ContentIntel intelByCategory={intelByCategory} />
-              <Flywheel />
+              <Flywheel
+                steps={flywheel.steps}
+                visionLead={flywheel.visionLead}
+                visionAccent={flywheel.visionAccent}
+              />
               <AskTeam initial={askInitial} />
             </div>
           }

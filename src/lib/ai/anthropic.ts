@@ -8,11 +8,21 @@ import { loadPersonaContext } from "@/lib/ai/personas";
  * JSON shape is guaranteed rather than parsed defensively from prose.
  *
  * Model guidance (PLAN.md §6): Sonnet for advisor reasoning, Haiku for cheap
- * ingestion structuring. Note: the `effort` param works on Sonnet 4.6 but errors
- * on Haiku 4.5, so it's only set for advisor calls.
+ * ingestion structuring. Verified against docs.claude.com (PLAN-v2 §3): the
+ * current family is Fable 5 / Opus 4.8 / Sonnet 5 / Haiku 4.5. We use the latest
+ * Sonnet for advisors and the latest Haiku for structuring.
+ *
+ * Two model-behavior notes that shape the calls below:
+ *  - `effort` works on Sonnet 5 but errors on Haiku 4.5, so it's advisor-only.
+ *  - Sonnet 5 runs ADAPTIVE thinking when `thinking` is omitted (Sonnet 4.6 ran
+ *    thinking-off by default). Our advisor calls use small max_tokens (1024/2048)
+ *    for short structured cards / chat replies; leaving thinking on adaptive
+ *    would let it eat that budget and truncate output. We keep v1's tuned
+ *    thinking-off behavior by passing `thinking: { type: "disabled" }`. (If we
+ *    later want richer reasoning, switch to adaptive AND raise max_tokens + stream.)
  */
 
-export const ADVISOR_MODEL = "claude-sonnet-4-6";
+export const ADVISOR_MODEL = "claude-sonnet-5";
 export const INGEST_MODEL = "claude-haiku-4-5";
 
 let client: Anthropic | null = null;
@@ -62,6 +72,9 @@ export async function askAdvisor(
     model: ADVISOR_MODEL,
     max_tokens: 2048,
     system,
+    // Sonnet 5 runs adaptive thinking when `thinking` is omitted; keep it off so
+    // the 2048-token budget goes entirely to the reply (see model note at top).
+    thinking: { type: "disabled" },
     output_config: { effort: "low" },
     messages: history,
   });
@@ -110,6 +123,9 @@ export async function generateRecommendation(
     model: ADVISOR_MODEL,
     max_tokens: 1024,
     system,
+    // Thinking off (Sonnet 5 default is adaptive): the 1024-token budget must
+    // hold the full structured JSON, so we don't let thinking consume it.
+    thinking: { type: "disabled" },
     output_config: {
       effort: "low",
       format: { type: "json_schema", schema: RECOMMENDATION_SCHEMA },

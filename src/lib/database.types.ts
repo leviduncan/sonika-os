@@ -164,6 +164,22 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["messages"]["Insert"]>;
         Relationships: [];
       };
+      settings: {
+        Row: {
+          id: string;
+          created_at: string;
+          key: string;
+          value: string;
+        };
+        Insert: {
+          id?: string;
+          created_at?: string;
+          key: string;
+          value?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["settings"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: Record<never, never>;
     Functions: Record<never, never>;
@@ -179,3 +195,4 @@ export type Recommendation = Database["public"]["Tables"]["recommendations"]["Ro
 export type Decision = Database["public"]["Tables"]["decisions"]["Row"];
 export type Intel = Database["public"]["Tables"]["intel"]["Row"];
 export type Message = Database["public"]["Tables"]["messages"]["Row"];
+export type Setting = Database["public"]["Tables"]["settings"]["Row"];
